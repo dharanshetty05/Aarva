@@ -19,10 +19,6 @@ The project focuses on combining an elegant visual presentation with
 clear content, intuitive navigation, and a straightforward enquiry
 journey.
 
-> **Project type:** Portfolio website concept\
-> **Industry:** Residential interior design\
-> **Location context:** Hyderabad, India
-
 ## Key Objectives
 
 -   Create a premium digital presence for an interior design studio.
