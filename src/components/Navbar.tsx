@@ -1,13 +1,11 @@
+
 "use client";
 
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from "react";
 import {
   AnimatePresence,
@@ -43,18 +41,6 @@ function scrollToSection(
 
 const SCROLL_THRESHOLD = 72;
 
-const INTRO_SESSION_KEY = "aarva-intro-played";
-const INTRO_HOLD_MS = 600;
-const INTRO_MOVE_MS = 650;
-const INTRO_SETTLE_MS = 120;
-const INTRO_FADE_MS = 320;
-
-const INTRO_EASE_MOVE: [number, number, number, number] = [0.65, 0, 0.35, 1];
-const INTRO_EASE_IN: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const INTRO_EASE_OUT: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
-type IntroPhase = "pending" | "intro" | "moving" | "done" | "skip";
-
 type NavbarTransition = {
   duration?: number;
   type?: "spring" | "tween";
@@ -70,18 +56,15 @@ type NavbarTransition = {
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [navRevealed, setNavRevealed] = useState(false);
 
   const { scrollY } = useScroll();
   const prefersReducedMotion = useReducedMotion();
-
-  const desktopLogoRef = useRef<HTMLAnchorElement>(null);
-  const mobileLogoRef = useRef<HTMLAnchorElement>(null);
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     setScrolled(latest > SCROLL_THRESHOLD);
   });
 
+  // Close mobile menu when switching to desktop.
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
 
@@ -94,6 +77,7 @@ export function Navbar() {
     return () => mediaQuery.removeEventListener("change", handleChange);
   }, []);
 
+  // Close mobile menu with Escape.
   useEffect(() => {
     if (!isMobileMenuOpen) return;
 
@@ -110,43 +94,26 @@ export function Navbar() {
     setIsMobileMenuOpen(false);
   }, []);
 
-  const revealNav = useCallback(() => {
-    setNavRevealed(true);
-    window.dispatchEvent(new Event("aarva:intro-complete"));
-  }, []);
-
   const transition: NavbarTransition = prefersReducedMotion
     ? { duration: 0 }
     : { type: "spring", stiffness: 220, damping: 32, mass: 0.6 };
 
   return (
-    <>
-      <IntroLogo
-        desktopTargetRef={desktopLogoRef}
-        mobileTargetRef={mobileLogoRef}
-        onSettle={revealNav}
+    <header className="fixed inset-x-0 top-0 z-50">
+      <DesktopNavbar
+        scrolled={scrolled}
+        transition={transition}
       />
 
-      <header className="fixed inset-x-0 top-0 z-50">
-        <DesktopNavbar
-          scrolled={scrolled}
-          transition={transition}
-          navRevealed={navRevealed}
-          logoRef={desktopLogoRef}
-        />
-
-        <MobileNavbar
-          scrolled={scrolled}
-          transition={transition}
-          isOpen={isMobileMenuOpen}
-          onToggle={() => setIsMobileMenuOpen((prev) => !prev)}
-          onClose={closeMobileMenu}
-          reducedMotion={Boolean(prefersReducedMotion)}
-          navRevealed={navRevealed}
-          logoRef={mobileLogoRef}
-        />
-      </header>
-    </>
+      <MobileNavbar
+        scrolled={scrolled}
+        transition={transition}
+        isOpen={isMobileMenuOpen}
+        onToggle={() => setIsMobileMenuOpen((prev) => !prev)}
+        onClose={closeMobileMenu}
+        reducedMotion={Boolean(prefersReducedMotion)}
+      />
+    </header>
   );
 }
 
@@ -157,13 +124,9 @@ export function Navbar() {
 function DesktopNavbar({
   scrolled,
   transition,
-  navRevealed,
-  logoRef,
 }: {
   scrolled: boolean;
   transition: NavbarTransition;
-  navRevealed: boolean;
-  logoRef: RefObject<HTMLAnchorElement | null>;
 }) {
   return (
     <motion.div
@@ -191,24 +154,16 @@ function DesktopNavbar({
         WebkitBackdropFilter: scrolled ? "blur(12px)" : "blur(0px)",
       }}
     >
-      <Logo logoRef={logoRef} scrolled={scrolled} />
+      <Logo scrolled={scrolled} />
 
       <DesktopNavLinks scrolled={scrolled} />
 
-      <motion.div
-        initial={{ opacity: 0, y: -6 }}
-        animate={
-          navRevealed
-            ? { opacity: 1, y: 0 }
-            : { opacity: 0, y: -6 }
-        }
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="contents"
+      <NavbarCta
+        href="https://wa.me/917795116095?text=Hi! I'd like to know more about Aarva Interiors"
+        className="px-5 py-2.5"
       >
-        <NavbarCta href="https://wa.me/917795116095?text=Hi! I'd like to know more about Aarva Interiors" className="px-5 py-2.5">
-          Discuss Your Project
-        </NavbarCta>
-      </motion.div>
+        Discuss Your Project
+      </NavbarCta>
     </motion.div>
   );
 }
@@ -273,8 +228,6 @@ function MobileNavbar({
   onToggle,
   onClose,
   reducedMotion,
-  navRevealed,
-  logoRef,
 }: {
   scrolled: boolean;
   transition: NavbarTransition;
@@ -282,8 +235,6 @@ function MobileNavbar({
   onToggle: () => void;
   onClose: () => void;
   reducedMotion: boolean;
-  navRevealed: boolean;
-  logoRef: RefObject<HTMLAnchorElement | null>;
 }) {
   return (
     <motion.div
@@ -313,17 +264,14 @@ function MobileNavbar({
       }}
     >
       <div className="flex w-full flex-row items-center justify-between">
-        <Logo logoRef={logoRef} scrolled={scrolled} />
+        <Logo scrolled={scrolled} />
 
-        <motion.button
+        <button
           type="button"
           onClick={onToggle}
           aria-label={isOpen ? "Close menu" : "Open menu"}
           aria-expanded={isOpen}
           aria-controls="aarva-mobile-nav-menu"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: navRevealed ? 1 : 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 motion-reduce:transition-none ${
             scrolled
               ? "text-neutral-900 focus-visible:ring-offset-[#f4f1eb]"
@@ -335,7 +283,7 @@ function MobileNavbar({
           ) : (
             <Menu size={22} strokeWidth={1.8} />
           )}
-        </motion.button>
+        </button>
       </div>
 
       <AnimatePresence initial={false}>
@@ -384,16 +332,9 @@ function MobileNavbar({
 /*                              Shared subparts                               */
 /* -------------------------------------------------------------------------- */
 
-function Logo({
-  logoRef,
-  scrolled,
-}: {
-  logoRef: RefObject<HTMLAnchorElement | null>;
-  scrolled: boolean;
-}) {
+function Logo({ scrolled }: { scrolled: boolean }) {
   return (
     <a
-      ref={logoRef}
       href="#home"
       onClick={(event) => {
         event.preventDefault();
@@ -429,184 +370,11 @@ function NavbarCta({
     <a
       href={href}
       target="_blank"
+      rel="noopener noreferrer"
       onClick={onClick}
       className={`relative z-10 inline-flex items-center justify-center rounded-full bg-neutral-900 px-4 py-2 text-center text-sm font-medium text-white transition duration-200 hover:-translate-y-0.5 hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f4f1eb] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${className ?? ""}`}
     >
       {children}
     </a>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/*                              Intro animation                               */
-/* -------------------------------------------------------------------------- */
-
-function getVisibleLogoTarget(
-  desktop: HTMLElement | null,
-  mobile: HTMLElement | null,
-): HTMLElement | null {
-  if (desktop && desktop.offsetWidth > 0) return desktop;
-  if (mobile && mobile.offsetWidth > 0) return mobile;
-  return null;
-}
-
-function IntroLogo({
-  desktopTargetRef,
-  mobileTargetRef,
-  onSettle,
-}: {
-  desktopTargetRef: RefObject<HTMLAnchorElement | null>;
-  mobileTargetRef: RefObject<HTMLAnchorElement | null>;
-  onSettle: () => void;
-}) {
-  const [phase, setPhase] = useState<IntroPhase>("pending");
-  const [offset, setOffset] = useState({ x: 0, y: 0, scale: 1 });
-  const sourceRef = useRef<HTMLDivElement>(null);
-
-
-  useLayoutEffect(() => {
-    let alreadyPlayed = false;
-
-    try {
-      alreadyPlayed =
-        sessionStorage.getItem(INTRO_SESSION_KEY) === "true";
-    } catch {
-      alreadyPlayed = false;
-    }
-
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-
-    if (alreadyPlayed || reduced) {
-      onSettle();
-      return;
-    }
-
-    // Start the intro asynchronously to avoid a synchronous
-    // state update inside the effect.
-    const frame = window.requestAnimationFrame(() => {
-      setPhase("intro");
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [onSettle]);
-
-
-  useEffect(() => {
-    if (phase !== "intro") return;
-
-    document.body.style.overflow = "hidden";
-
-    const timer = window.setTimeout(() => {
-      const target = getVisibleLogoTarget(
-        desktopTargetRef.current,
-        mobileTargetRef.current,
-      );
-
-      const source = sourceRef.current;
-
-      if (target && source) {
-        const targetRect = target.getBoundingClientRect();
-        const sourceRect = source.getBoundingClientRect();
-
-        setOffset({
-          x:
-            targetRect.left +
-            targetRect.width / 2 -
-            (sourceRect.left + sourceRect.width / 2),
-          y:
-            targetRect.top +
-            targetRect.height / 2 -
-            (sourceRect.top + sourceRect.height / 2),
-          scale:
-            sourceRect.width > 0
-              ? targetRect.width / sourceRect.width
-              : 1,
-        });
-      }
-
-      setPhase("moving");
-    }, INTRO_HOLD_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [phase, desktopTargetRef, mobileTargetRef]);
-
-  useEffect(() => {
-    if (phase !== "moving") return;
-
-    const settleTimer = window.setTimeout(onSettle, INTRO_MOVE_MS);
-
-    const doneTimer = window.setTimeout(() => {
-      setPhase("done");
-      document.body.style.overflow = "";
-
-      try {
-        sessionStorage.setItem(INTRO_SESSION_KEY, "true");
-      } catch {
-        // Continue normally when session storage is unavailable.
-      }
-    }, INTRO_MOVE_MS + INTRO_SETTLE_MS);
-
-    return () => {
-      window.clearTimeout(settleTimer);
-      window.clearTimeout(doneTimer);
-    };
-  }, [phase, onSettle]);
-
-  useEffect(() => {
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, []);
-
-  if (phase === "pending" || phase === "skip") return null;
-
-  return (
-    <AnimatePresence>
-      {phase !== "done" && (
-        <motion.div
-          aria-hidden="true"
-          className="fixed inset-0 z-60 flex items-center justify-center bg-[#f4f1eb]"
-          initial={{ opacity: 1 }}
-          exit={{
-            opacity: 0,
-            transition: {
-              duration: INTRO_FADE_MS / 1000,
-              ease: INTRO_EASE_OUT,
-            },
-          }}
-        >
-          <motion.div
-            ref={sourceRef}
-            initial={{ opacity: 0, scale: 0.94 }}
-            animate={
-              phase === "moving"
-                ? {
-                    opacity: 1,
-                    x: offset.x,
-                    y: offset.y,
-                    scale: offset.scale,
-                  }
-                : { opacity: 1, scale: 1 }
-            }
-            transition={
-              phase === "moving"
-                ? {
-                    duration: INTRO_MOVE_MS / 1000,
-                    ease: INTRO_EASE_MOVE,
-                  }
-                : {
-                    duration: 0.4,
-                    ease: INTRO_EASE_IN,
-                  }
-            }
-            className="px-6 text-center text-[clamp(1.75rem,7vw,3.25rem)] font-semibold tracking-tight text-neutral-900"
-          >
-            Aarva Interiors
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
