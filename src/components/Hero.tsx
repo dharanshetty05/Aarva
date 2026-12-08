@@ -21,7 +21,7 @@ const headlineLines = [
   ["belong", "to", "you."],
 ];
 
-export default function Hero() {
+export default function Hero () {
   const shouldReduceMotion = useReducedMotion();
 
   const ease = [0.22, 1, 0.36, 1] as const;
